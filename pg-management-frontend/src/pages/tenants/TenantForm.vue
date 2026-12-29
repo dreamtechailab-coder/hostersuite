@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ShieldCheck } from 'lucide-vue-next'
+import { BadgeCheck, BedDouble, ShieldCheck } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -35,6 +35,7 @@ const form = reactive<Partial<Tenant>>({
   full_name: '', mobile: '', email: '', gender: '', property: property.filter || '', date_of_birth: '', occupation: '', organization: '',
   permanent_address: '', id_type: 'Aadhaar', id_number: '', id_document: '', kyc_verified: 0, emergency_contact_name: '',
   emergency_contact_phone: '', whatsapp_opt_in: 1, notes: '', photo: '',
+  org_id_type: '', org_id_number: '', org_id_document: '', is_day_based: 0, food_included: 1,
 })
 const masked = ref<string | null>(null)
 const errors = ref<Record<string, string>>({})
@@ -111,6 +112,25 @@ async function submit() {
       <Card>
         <CardHeader>
           <div>
+            <CardTitle class="flex items-center gap-2"><BedDouble class="size-4 text-primary" />Stay & food</CardTitle>
+            <CardDescription>Used as the defaults when this tenant is checked in. You can change them at check-in.</CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent class="grid gap-3 sm:grid-cols-2">
+          <label class="flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm">
+            <Checkbox class="mt-0.5" :model-value="!!form.is_day_based" @update:model-value="form.is_day_based = $event ? 1 : 0" />
+            <span><span class="font-medium">Day-based (temporary) tenant</span><span class="block text-xs text-muted-foreground">Billed per day instead of monthly</span></span>
+          </label>
+          <label class="flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm">
+            <Checkbox class="mt-0.5" :model-value="!!form.food_included" @update:model-value="form.food_included = $event ? 1 : 0" />
+            <span><span class="font-medium">With food</span><span class="block text-xs text-muted-foreground">Clear this for tenants who stay without food</span></span>
+          </label>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div>
             <CardTitle class="flex items-center gap-2"><ShieldCheck class="size-4 text-primary" />Identity (KYC)</CardTitle>
             <CardDescription>Stored privately. Only the last 4 digits are ever shown.</CardDescription>
           </div>
@@ -126,6 +146,22 @@ async function submit() {
           <label class="flex items-center gap-2 text-sm sm:col-span-2"><Checkbox :model-value="!!form.kyc_verified" @update:model-value="form.kyc_verified = $event ? 1 : 0" />KYC verified against original document</label>
         </CardContent>
         <CardContent v-else class="text-sm text-muted-foreground">Identity details can only be recorded by a manager or admin.</CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle class="flex items-center gap-2"><BadgeCheck class="size-4 text-primary" />Office / Student ID</CardTitle>
+            <CardDescription>ID card from the tenant's company or college.</CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent class="grid gap-4 sm:grid-cols-2">
+          <FormField v-slot="{ id }" label="ID type"><NativeSelect :id="id" v-model="form.org_id_type" :options="['Office ID', 'Student ID']" placeholder="Select" /></FormField>
+          <FormField v-slot="{ id }" label="ID number"><Input :id="id" v-model="form.org_id_number" autocomplete="off" /></FormField>
+          <FormField label="ID card" class="sm:col-span-2">
+            <FileUploader v-model="form.org_id_document" :doctype="name ? 'PG Tenant' : undefined" :docname="name" fieldname="org_id_document" label="Upload office / student ID" />
+          </FormField>
+        </CardContent>
       </Card>
 
       <Card>

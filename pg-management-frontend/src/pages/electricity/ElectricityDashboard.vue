@@ -10,6 +10,7 @@ import BaseChart from '@/components/common/BaseChart.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import ReadingDialog from '@/components/electricity/ReadingDialog.vue'
+import DeleteDocButton from '@/components/common/DeleteDocButton.vue'
 import { electricityService } from '@/services/rent.service'
 import { useAsync } from '@/composables/useAsync'
 import { usePermissions } from '@/composables/usePermissions'
@@ -81,6 +82,7 @@ function buildTrend(t: ChartTheme) {
                   <span class="tabular block text-xs text-muted-foreground">Last {{ formatNumber(m.last_reading, 2) }} on {{ formatDate(m.last_reading_date) }}</span>
                 </span>
                 <Button v-if="can('PG Meter Reading', 'create')" size="sm" @click="record(m)">Record</Button>
+                <DeleteDocButton doctype="PG Electricity Meter" :name="m.name" label="meter" icon-only description="Only a meter without readings can be deleted. Mark it inactive to stop recording readings instead." @deleted="load" />
               </li>
             </ul>
           </CardContent>

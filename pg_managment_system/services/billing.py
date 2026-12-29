@@ -12,6 +12,8 @@ from pg_managment_system.utils import clamp_day, get_settings, money, month_boun
 def build_invoice(occupancy: str, period_date=None, submit: bool = True, include_electricity: bool = True):
 	"""Create the monthly invoice for an occupancy. Returns the invoice or None if nothing to bill."""
 	occ = frappe.get_doc("PG Occupancy", occupancy)
+	if occ.is_day_based:
+		frappe.throw(_("{0} is a day-based stay; bill it with a day-based invoice").format(occ.name))
 	start, end = month_bounds(period_date or today())
 	stay_end = getdate(occ.check_out_date) if occ.check_out_date else end
 	days = overlap_days(occ.check_in_date, stay_end, start, end)
@@ -40,6 +42,9 @@ def build_invoice(occupancy: str, period_date=None, submit: bool = True, include
 		rent = money(flt(occ.monthly_rent) * days / month_days) if days < month_days else money(occ.monthly_rent)
 		label = start.strftime("%b %Y") + (f" ({days} of {month_days} days)" if days < month_days else "")
 		inv.append("items", {"item_type": "Rent", "description": f"Rent – {label}", "amount": rent})
+		if occ.food_included and flt(occ.food_charge):
+			food = money(flt(occ.food_charge) * days / month_days) if days < month_days else money(occ.food_charge)
+			inv.append("items", {"item_type": "Food", "description": f"Food – {label}", "amount": food})
 
 	if include_electricity:
 		for share in unbilled_electricity(occ.name):
@@ -69,6 +74,83 @@ def build_invoice(occupancy: str, period_date=None, submit: bool = True, include
 
 	if not inv.items:
 		return None
+	inv.insert()
+	if submit:
+		inv.submit()
+	return inv
+
+
+# ------------------------------------------------------------------ day-based stays
+def day_billing_window(occ, upto=None) -> dict:
+	"""Days not yet billed for a day-based stay.
+
+	Billing counts nights: a stay from the 1st to the 3rd is 2 days. ``upto`` is the
+	departure date, or the date to bill up to (not included); it defaults to the check-out
+	date, or today while the tenant is still staying. A stay that starts and ends on the
+	same day is billed as one day.
+	"""
+	last = frappe.db.sql(
+		"""select max(inv.period_end) from `tabPG Rent Invoice` inv join `tabPG Invoice Item` it on it.parent=inv.name
+		where inv.occupancy=%s and inv.docstatus<2 and it.item_type='Rent'""",
+		occ.name,
+	)[0][0]
+	start = add_days(getdate(last), 1) if last else getdate(occ.check_in_date)
+	end = getdate(upto or occ.check_out_date or today())
+	if occ.check_out_date:
+		end = min(end, getdate(occ.check_out_date))
+	days = (end - start).days
+	if days < 1 and not last and end >= start:
+		days = 1  # same-day stay
+	days = max(days, 0)
+	return {"start": start, "end": add_days(start, days - 1) if days else None, "days": days, "billed_until": last}
+
+
+def build_day_invoice(occupancy: str, upto=None, rate=None, submit: bool = True, include_electricity: bool = True,
+					  dry_run: bool = False):
+	"""Invoice the unbilled days of a day-based stay at ``rate`` (default: the stay's daily rate).
+
+	With ``dry_run`` nothing is saved and the computed lines are returned for preview.
+	"""
+	occ = frappe.get_doc("PG Occupancy", occupancy)
+	if not occ.is_day_based:
+		frappe.throw(_("{0} is not a day-based stay").format(occ.name))
+	rate = flt(rate) if rate not in (None, "") else flt(occ.daily_rate)
+	if rate <= 0:
+		frappe.throw(_("Enter a daily rate greater than zero"))
+	window = day_billing_window(occ, upto)
+	days = window["days"]
+
+	items = []
+	if days:
+		span = f"{window['start'].strftime('%d %b')}–{window['end'].strftime('%d %b %Y')}"
+		unit = _("day") if days == 1 else _("days")
+		items.append({"item_type": "Rent", "description": f"Rent – {span} ({days} {unit} × {money(rate)})",
+					  "amount": money(rate * days)})
+		if occ.food_included and flt(occ.food_charge):
+			items.append({"item_type": "Food", "description": f"Food – {span} ({days} {unit} × {money(occ.food_charge)})",
+						  "amount": money(flt(occ.food_charge) * days)})
+	if include_electricity:
+		for share in unbilled_electricity(occ.name):
+			items.append({
+				"item_type": "Electricity",
+				"description": f"Electricity {share.period_start.strftime('%d %b')}–{share.period_end.strftime('%d %b')}",
+				"amount": share.amount, "reference_doctype": "PG Meter Reading", "reference_name": share.reading,
+			})
+
+	if dry_run:
+		return {**window, "rate": rate, "items": items, "total": money(sum(flt(i["amount"]) for i in items))}
+	if not items:
+		return None
+
+	inv = frappe.new_doc("PG Rent Invoice")
+	inv.update({
+		"tenant": occ.tenant, "occupancy": occ.name, "property": occ.property, "invoice_date": today(),
+		"period_start": window["start"] if days else getdate(today()),
+		"period_end": window["end"] if days else getdate(today()),
+		"due_date": today(),
+	})
+	for item in items:
+		inv.append("items", item)
 	inv.insert()
 	if submit:
 		inv.submit()
@@ -109,7 +191,7 @@ def late_fee_for(occupancy: str, period_start):
 
 def generate_monthly_invoices(period_date=None, properties: list[str] | None = None, submit: bool = True) -> dict:
 	start, end = month_bounds(period_date or today())
-	filters = {"check_in_date": ("<=", end), "status": ("!=", "Ended")}
+	filters = {"check_in_date": ("<=", end), "status": ("!=", "Ended"), "is_day_based": 0}
 	if properties is not None:
 		filters["property"] = ("in", properties or [""])
 	occupancies = frappe.get_all("PG Occupancy", filters=filters, pluck="name")
@@ -118,6 +200,7 @@ def generate_monthly_invoices(period_date=None, properties: list[str] | None = N
 		"PG Occupancy",
 		filters={
 			"status": "Ended",
+			"is_day_based": 0,
 			"check_out_date": ("between", [start, end]),
 			**({"property": ("in", properties or [""])} if properties is not None else {}),
 		},

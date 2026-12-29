@@ -113,7 +113,9 @@ async function remove() {
             clickable
             empty-title="No one has stayed here yet"
             @row-click="(r) => router.push(`/tenants/${r.tenant}`)"
-          />
+          >
+            <template #cell-monthly_rent="{ row }"><span class="tabular">{{ row.is_day_based ? `${formatCurrency(row.daily_rate)}/day` : formatCurrency(row.monthly_rent) }}</span></template>
+          </DataTable>
         </div>
         <Card>
           <CardHeader>

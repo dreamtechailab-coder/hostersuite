@@ -270,11 +270,16 @@ _SCOPED = (
 	"PG Payment",
 	"PG Expense",
 	"PG WhatsApp Message",
+	"PG Announcement",
 )
 
 # Property-level authorization (see pg_managment_system/permissions.py)
 permission_query_conditions = {dt: "pg_managment_system.permissions.property_query_conditions" for dt in _SCOPED}
 has_permission = {dt: "pg_managment_system.permissions.has_property_permission" for dt in _SCOPED}
+
+# WhatsApp message logs record what was sent; they must not stop an invoice, payment or
+# tenant entered by mistake from being deleted.
+ignore_links_on_delete = ["PG WhatsApp Message"]
 
 doc_events = {
 	"PG Booking": {"after_insert": "pg_managment_system.services.events.booking_after_insert"},

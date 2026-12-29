@@ -4,6 +4,7 @@ import { Layers, Plus, Pencil } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import PageHeader from '@/components/common/PageHeader.vue'
+import DeleteDocButton from '@/components/common/DeleteDocButton.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
@@ -40,6 +41,7 @@ const editOpen = ref(false)
         <template #actions>
           <Button v-if="can('PG Building', 'write')" variant="outline" @click="editOpen = true"><Pencil />Edit</Button>
           <Button v-if="can('PG Floor', 'create')" @click="floorOpen = true"><Plus />Floor</Button>
+          <DeleteDocButton doctype="PG Building" :name="name" label="building" redirect="/buildings" description="Only a building without floors and rooms can be deleted. Delete its rooms and floors first." icon-only />
         </template>
       </PageHeader>
       <EmptyState v-if="!byFloor.length" :icon="Layers" title="No floors in this building" />

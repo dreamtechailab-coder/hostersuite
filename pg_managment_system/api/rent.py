@@ -37,6 +37,7 @@ def get_rent_summary(property: str | None = None, month: str | None = None):
 	)[0]
 	pending = frappe.db.sql(
 		f"""select count(*) from `tabPG Occupancy` o where o.property in ({P}) and o.check_in_date <= %(end)s
+		and o.is_day_based = 0
 		and (o.status != 'Ended' or o.check_out_date >= %(start)s)
 		and not exists (select 1 from `tabPG Rent Invoice` i join `tabPG Invoice Item` it on it.parent=i.name
 			where i.occupancy=o.name and i.period_start=%(start)s and i.docstatus<2 and it.item_type='Rent')""",
@@ -71,11 +72,50 @@ def create_invoice_for_occupancy(occupancy: str, month: str | None = None):
 	require_perm("PG Rent Invoice", "create")
 	occ = frappe.get_doc("PG Occupancy", occupancy)
 	occ.check_permission("read")
+	if occ.is_day_based:
+		frappe.throw(_("{0} is a day-based stay. Use 'Generate day-based invoice' instead.").format(occ.name))
 	from pg_managment_system.services.billing import build_invoice
 
 	inv = build_invoice(occupancy, month or today())
 	if not inv:
 		frappe.throw(_("Nothing to invoice for this period"))
+	return {"data": serialize(inv), "message": _("Invoice {0} created").format(inv.name)}
+
+
+def _day_based_occupancy(occupancy: str):
+	occ = frappe.get_doc("PG Occupancy", occupancy)
+	occ.check_permission("read")
+	if not occ.is_day_based:
+		frappe.throw(_("{0} is not a day-based stay").format(occupancy))
+	return occ
+
+
+@frappe.whitelist(methods=["GET"])
+def preview_day_invoice(occupancy: str, upto: str | None = None, rate=None):
+	"""Unbilled days, the rate and the lines a day-based invoice would contain (nothing is saved)."""
+	require_perm("PG Rent Invoice", "create")
+	_day_based_occupancy(occupancy)
+	from pg_managment_system.services.billing import build_day_invoice
+
+	preview = build_day_invoice(occupancy, upto, rate, dry_run=True)
+	for key in ("start", "end", "billed_until"):
+		preview[key] = str(preview[key]) if preview[key] else None
+	return {"data": preview}
+
+
+@frappe.whitelist(methods=["POST"])
+def create_day_invoice(occupancy: str, upto: str | None = None, rate=None, submit: int = 1):
+	"""Invoice a day-based stay up to ``upto`` (default: check-out date or today) at ``rate``
+	(default: the stay's daily rate). The rate applies to this invoice only."""
+	require_perm("PG Rent Invoice", "create")
+	if int(submit):
+		require_perm("PG Rent Invoice", "submit")
+	_day_based_occupancy(occupancy)
+	from pg_managment_system.services.billing import build_day_invoice
+
+	inv = build_day_invoice(occupancy, upto, rate, submit=bool(int(submit)))
+	if not inv:
+		frappe.throw(_("Nothing to invoice: this stay is already billed up to that date"))
 	return {"data": serialize(inv), "message": _("Invoice {0} created").format(inv.name)}
 
 

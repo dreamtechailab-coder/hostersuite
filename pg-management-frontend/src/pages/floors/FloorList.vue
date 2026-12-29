@@ -8,6 +8,7 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import FilterPanel from '@/components/common/FilterPanel.vue'
 import SearchSelect from '@/components/common/SearchSelect.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
 import FloorFormDialog from '@/components/floor/FloorFormDialog.vue'
 import { useResourceList } from '@/composables/useResourceList'
 import { usePermissions } from '@/composables/usePermissions'
@@ -37,6 +38,7 @@ const columns = computed(() => [
   { key: 'building', label: 'Building' },
   { key: 'property', label: 'Property' },
 ])
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -53,6 +55,8 @@ const columns = computed(() => [
       </FilterPanel>
     </div>
     <DataTable
+      :selectable="can('PG Floor', 'delete')"
+      v-model:selected="selected"
       :columns="columns"
       :rows="list.rows.value"
       :loading="list.loading.value"
@@ -67,6 +71,7 @@ const columns = computed(() => [
         <Button variant="ghost" size="icon-sm" :aria-label="`Edit ${row.floor_name}`" @click="(editing = row), (open = true)"><Pencil /></Button>
         <Button v-if="can('PG Floor', 'delete')" variant="ghost" size="icon-sm" :aria-label="`Delete ${row.floor_name}`" @click="remove(row)"><Trash2 /></Button>
       </template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG Floor" :names="selected" label="floor" @done="(selected = []), list.reload()" /></template>
     </DataTable>
     <FloorFormDialog v-model:open="open" :floor="editing" :property="property.filter" :building="filters.building" @saved="list.reload" />
   </div>

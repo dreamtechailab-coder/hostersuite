@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Users, Phone } from 'lucide-vue-next'
+import { Plus, Users, Phone, Upload } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { NativeSelect } from '@/components/ui/select'
@@ -8,6 +9,8 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import FilterPanel from '@/components/common/FilterPanel.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
+import TenantImportDialog from '@/components/tenant/TenantImportDialog.vue'
 import StatusBadge from '@/components/common/StatusBadge.vue'
 import { useResourceList } from '@/composables/useResourceList'
 import { useFilters } from '@/composables/useFilters'
@@ -15,7 +18,7 @@ import { usePermissions } from '@/composables/usePermissions'
 import type { Tenant } from '@/types'
 
 const router = useRouter()
-const { can } = usePermissions()
+const { can, hasRole } = usePermissions()
 const { filters, activeCount, reset } = useFilters({ status: '' })
 const list = useResourceList<Tenant>('PG Tenant', { filters: () => ({ status: filters.status }) })
 const columns = [
@@ -25,12 +28,15 @@ const columns = [
   { key: 'occupation', label: 'Occupation', mobileHidden: true },
   { key: 'status', label: 'Status', format: 'status' as const },
 ]
+const selected = ref<string[]>([])
+const importOpen = ref(false)
 </script>
 
 <template>
   <div>
     <PageHeader title="Tenants" :description="`${list.total.value} tenants`">
       <template #actions>
+        <Button v-if="can('PG Tenant', 'create') && hasRole('PG Admin', 'PG Manager')" variant="outline" @click="importOpen = true"><Upload />Import</Button>
         <Button v-if="can('PG Tenant', 'create')" as-child><RouterLink to="/tenants/new"><Plus />Add tenant</RouterLink></Button>
       </template>
     </PageHeader>
@@ -41,6 +47,8 @@ const columns = [
       </FilterPanel>
     </div>
     <DataTable
+      :selectable="can('PG Tenant', 'delete')"
+      v-model:selected="selected"
       v-model:sort="list.orderBy.value"
       :columns="columns"
       :rows="list.rows.value"
@@ -79,6 +87,8 @@ const columns = [
       <template #empty>
         <Button v-if="can('PG Tenant', 'create')" as-child><RouterLink to="/tenants/new"><Users />Add tenant</RouterLink></Button>
       </template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG Tenant" :names="selected" label="tenant" @done="(selected = []), list.reload()" /></template>
     </DataTable>
+    <TenantImportDialog v-model:open="importOpen" @done="list.reload()" />
   </div>
 </template>

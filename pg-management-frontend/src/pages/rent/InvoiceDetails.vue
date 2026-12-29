@@ -5,6 +5,7 @@ import { CreditCard, MessageCircle, Printer, Ban } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import PageHeader from '@/components/common/PageHeader.vue'
+import DeleteDocButton from '@/components/common/DeleteDocButton.vue'
 import StatusBadge from '@/components/common/StatusBadge.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
@@ -49,6 +50,7 @@ async function onCancel() {
           <Button variant="outline" @click="printPage"><Printer />Print</Button>
           <Button v-if="inv.docstatus === 1 && inv.outstanding_amount > 0 && auth.settings?.whatsapp_enabled && can('PG WhatsApp Message', 'create')" variant="outline" :loading="remind.pending.value" @click="remind.run()"><MessageCircle />Remind</Button>
           <Button v-if="inv.docstatus === 1 && !inv.paid_amount && can('PG Rent Invoice', 'cancel')" variant="outline" :loading="cancel.pending.value" @click="onCancel"><Ban />Cancel</Button>
+          <DeleteDocButton doctype="PG Rent Invoice" :name="inv.name" :docstatus="inv.docstatus" label="invoice" redirect="/rent/invoices" :description="inv.docstatus === 2 ? 'The cancelled invoice will be permanently deleted. Payments that were made against it must be deleted first.' : undefined" @deleted="dashboard.invalidate()" />
           <Button v-if="inv.docstatus === 1 && inv.outstanding_amount > 0 && can('PG Payment', 'create')" @click="router.push({ path: '/payments/collect', query: { tenant: inv.tenant, invoice: inv.name } })"><CreditCard />Collect {{ formatCurrency(inv.outstanding_amount) }}</Button>
         </template>
       </PageHeader>

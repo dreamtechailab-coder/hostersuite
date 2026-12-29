@@ -1,7 +1,7 @@
 import type { Component } from 'vue'
 import {
   BarChart3, BedDouble, Building, Building2, CalendarCheck, CreditCard, DoorOpen, FileText, Gauge, Landmark, Layers,
-  LayoutDashboard, MessageCircle, PieChart, Receipt, Settings, Shield, UserCheck, Users, Wallet, Zap, HandCoins, TrendingUp,
+  LayoutDashboard, Megaphone, MessageCircle, PieChart, Receipt, Settings, Shield, UserCheck, Users, Wallet, Zap, HandCoins, TrendingUp,
 } from 'lucide-vue-next'
 import type { DocType, PermType, PgRole } from '@/types'
 
@@ -59,6 +59,7 @@ export const NAV: NavGroup[] = [
   {
     label: 'Engage & analyse',
     items: [
+      { label: 'Announcements', to: '/announcements', icon: Megaphone, perm: ['PG Announcement', 'read'] },
       { label: 'WhatsApp', to: '/whatsapp', icon: MessageCircle, perm: ['PG WhatsApp Message', 'read'] },
       { label: 'Occupancy report', to: '/reports/occupancy', icon: Gauge, perm: ['PG Occupancy', 'read'] },
       { label: 'Revenue report', to: '/reports/revenue', icon: BarChart3, perm: ['PG Rent Invoice', 'read'] },

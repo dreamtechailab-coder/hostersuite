@@ -5,6 +5,7 @@ import { Ban, CheckCircle2, Printer } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import PageHeader from '@/components/common/PageHeader.vue'
+import DeleteDocButton from '@/components/common/DeleteDocButton.vue'
 import StatusBadge from '@/components/common/StatusBadge.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
@@ -50,6 +51,7 @@ const printPage = () => window.print()
         <template #actions>
           <Button variant="outline" @click="printPage"><Printer />Print</Button>
           <Button v-if="p.docstatus === 1 && can('PG Payment', 'cancel')" variant="outline" :loading="cancel.pending.value" @click="onCancel"><Ban />Cancel</Button>
+          <DeleteDocButton doctype="PG Payment" :name="p.name" :docstatus="p.docstatus" label="payment" redirect="/payments" @deleted="dashboard.invalidate()" />
           <Button variant="ghost" @click="router.push(`/tenants/${p.tenant}`)">View tenant</Button>
         </template>
       </PageHeader>

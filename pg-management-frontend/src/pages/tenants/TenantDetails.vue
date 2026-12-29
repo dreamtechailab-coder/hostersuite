@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { CreditCard, LogIn, LogOut, MessageCircle, Pencil, Phone, Mail, CalendarClock, ShieldCheck, FileText, MoreHorizontal } from 'lucide-vue-next'
+import { CreditCard, LogIn, LogOut, MessageCircle, Pencil, Phone, Mail, CalendarClock, ShieldCheck, FileText, MoreHorizontal, ReceiptText, Trash2, Undo2 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -16,7 +16,12 @@ import DataTable from '@/components/common/DataTable.vue'
 import Money from '@/components/common/Money.vue'
 import CheckInDialog from '@/components/occupancy/CheckInDialog.vue'
 import CheckOutDialog from '@/components/occupancy/CheckOutDialog.vue'
+import DayInvoiceDialog from '@/components/occupancy/DayInvoiceDialog.vue'
 import SendWhatsAppDialog from '@/components/whatsapp/SendWhatsAppDialog.vue'
+import RemoveWithRecordsDialog from '@/components/tenant/RemoveWithRecordsDialog.vue'
+import { useConfirm } from '@/composables/useConfirm'
+import { useMutation } from '@/composables/useMutation'
+import { tenantService } from '@/services/tenant.service'
 import { useTenantStore } from '@/stores/tenant'
 import { usePermissions } from '@/composables/usePermissions'
 import { useAuthStore } from '@/stores/auth'
@@ -53,9 +58,47 @@ const checkInOpen = ref(false)
 const outOpen = ref(false)
 const outMode = ref<'notice' | 'checkout'>('checkout')
 const waOpen = ref(false)
+const dayInvoiceOpen = ref(false)
+const stayRows = computed(() =>
+  (data.value?.occupancies || []).map((o) => ({ ...o, rent: o.is_day_based ? `${formatCurrency(o.daily_rate)}/day` : formatCurrency(o.monthly_rent) })),
+)
 function openOut(mode: 'notice' | 'checkout') {
   outMode.value = mode
   outOpen.value = true
+}
+const removeOpen = ref(false)
+const removeScope = ref<'PG Tenant' | 'PG Occupancy'>('PG Tenant')
+const removeName = ref<string | null>(null)
+const { confirm } = useConfirm()
+const del = useMutation(() => tenantService.remove(props.name), { success: 'Tenant deleted' })
+/** Nothing recorded against the tenant yet: a plain delete. Otherwise show what goes with them. */
+const hasHistory = computed(() => {
+  const d = data.value
+  return !!d && (d.occupancies.length > 0 || d.bookings.length > 0 || !!d.invoices?.length || !!d.payments?.length)
+})
+async function deleteTenant() {
+  if (hasHistory.value) {
+    removeScope.value = 'PG Tenant'
+    removeName.value = props.name
+    removeOpen.value = true
+    return
+  }
+  const { confirmed } = await confirm({ title: 'Delete this tenant?', description: `${t.value?.full_name} will be permanently deleted. This cannot be undone.`, destructive: true, confirmText: 'Delete' })
+  if (confirmed && (await del.run())) {
+    store.invalidate(props.name)
+    router.replace('/tenants')
+  }
+}
+function undoCheckIn() {
+  if (!current.value) return
+  removeScope.value = 'PG Occupancy'
+  removeName.value = current.value.name
+  removeOpen.value = true
+}
+function afterRemove() {
+  store.invalidate(props.name)
+  if (removeScope.value === 'PG Tenant') router.replace('/tenants')
+  else reload()
 }
 function onDone() {
   store.invalidate(props.name)
@@ -84,8 +127,11 @@ function onDone() {
             <DropdownMenuContent>
               <DropdownMenuItem v-if="can('PG Tenant', 'write')" @select="router.push(`/tenants/${t.name}/edit`)"><Pencil />Edit details</DropdownMenuItem>
               <DropdownMenuItem v-if="auth.settings?.whatsapp_enabled && t.whatsapp_opt_in && can('PG WhatsApp Message', 'create')" @select="waOpen = true"><MessageCircle />Send WhatsApp</DropdownMenuItem>
+              <DropdownMenuItem v-if="current?.is_day_based && can('PG Rent Invoice', 'create')" @select="dayInvoiceOpen = true"><ReceiptText />Generate day-based invoice</DropdownMenuItem>
               <DropdownMenuItem v-if="current?.status === 'Active' && can('PG Occupancy', 'write')" @select="openOut('notice')"><CalendarClock />Record notice</DropdownMenuItem>
               <DropdownMenuItem v-if="current && can('PG Occupancy', 'write')" destructive @select="openOut('checkout')"><LogOut />Check out</DropdownMenuItem>
+              <DropdownMenuItem v-if="current && can('PG Occupancy', 'delete')" destructive @select="undoCheckIn"><Undo2 />Undo wrong check-in</DropdownMenuItem>
+              <DropdownMenuItem v-if="can('PG Tenant', 'delete')" destructive @select="deleteTenant"><Trash2 />Delete tenant</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </template>
@@ -101,10 +147,15 @@ function onDone() {
             <p v-if="current" class="truncate text-xs text-muted-foreground">Since {{ formatDate(current.check_in_date) }}</p>
           </div>
         </Card>
-        <Card class="p-4">
+        <Card v-if="current?.is_day_based" class="p-4">
+          <p class="text-xs text-muted-foreground">Daily rate · day-based</p>
+          <p class="tabular text-xl font-semibold">{{ formatCurrency(current.daily_rate) }}<span class="text-sm font-normal text-muted-foreground">/day</span></p>
+          <p class="text-xs text-muted-foreground">{{ current.food_included ? 'With food' : 'Without food' }} · deposit {{ formatCurrency(current.security_deposit) }}</p>
+        </Card>
+        <Card v-else class="p-4">
           <p class="text-xs text-muted-foreground">Monthly rent</p>
           <p class="tabular text-xl font-semibold">{{ current ? formatCurrency(current.monthly_rent) : '—' }}</p>
-          <p v-if="current" class="text-xs text-muted-foreground">Due on day {{ current.rent_due_day }} · deposit {{ formatCurrency(current.security_deposit) }}</p>
+          <p v-if="current" class="text-xs text-muted-foreground">Due on day {{ current.rent_due_day }} · {{ current.food_included ? 'with food' : 'without food' }} · deposit {{ formatCurrency(current.security_deposit) }}</p>
         </Card>
         <Card v-if="data.balance !== undefined" class="p-4">
           <p class="text-xs text-muted-foreground">Outstanding balance</p>
@@ -137,6 +188,8 @@ function onDone() {
                   { label: 'Date of birth', value: formatDate(t.date_of_birth) },
                   { label: 'Occupation', value: t.occupation },
                   { label: 'Company / College', value: t.organization },
+                  { label: 'Stay type', value: t.is_day_based ? 'Day-based (temporary)' : 'Monthly' },
+                  { label: 'Food', value: t.food_included ? 'With food' : 'Without food' },
                   { label: 'Property', value: t.property },
                   { label: 'WhatsApp', value: t.whatsapp_opt_in ? 'Opted in' : 'Opted out' },
                 ]"
@@ -153,11 +206,16 @@ function onDone() {
                   { label: 'ID number', value: t.id_number_masked },
                   { label: 'ID document', value: t.has_id_document ? 'On file' : 'Missing', key: 'doc' },
                   { label: 'Verified', value: t.kyc_verified ? 'Yes' : 'No' },
+                  { label: t.org_id_type || 'Office / Student ID', value: t.org_id_number || (t.org_id_document ? 'Card on file' : undefined), key: 'org' },
                   { label: 'Emergency contact', value: t.emergency_contact_name },
                   { label: 'Emergency phone', value: t.emergency_contact_phone },
                 ]"
               >
                 <template #doc="{ item }"><span :class="t.has_id_document ? 'text-success' : 'text-warning'">{{ item.value }}</span></template>
+                <template #org="{ item }">
+                  <span>{{ item.value || '—' }}</span>
+                  <a v-if="t.org_id_document" :href="t.org_id_document" target="_blank" rel="noopener" class="ml-2 text-primary hover:underline">View card</a>
+                </template>
               </DetailList>
             </CardContent>
           </Card>
@@ -169,11 +227,11 @@ function onDone() {
               { key: 'room_number', label: 'Room' },
               { key: 'check_in_date', label: 'Check-in', format: 'date' },
               { key: 'check_out_date', label: 'Check-out', format: 'date' },
-              { key: 'monthly_rent', label: 'Rent', format: 'currency', align: 'right' },
+              { key: 'rent', label: 'Rent', align: 'right' },
               { key: 'deposit_status', label: 'Deposit' },
               { key: 'status', label: 'Status', format: 'status' },
             ]"
-            :rows="data.occupancies"
+            :rows="stayRows"
             empty-title="No stays yet"
           />
         </TabsContent>
@@ -215,7 +273,9 @@ function onDone() {
 
       <CheckInDialog v-model:open="checkInOpen" :tenant="t.name" :tenant-label="t.full_name" :property="t.property" :booking="openBooking?.name" :bed="openBooking?.status === 'Confirmed' ? openBooking.bed : undefined" @done="onDone" />
       <CheckOutDialog v-model:open="outOpen" :occupancy="current ? { ...current, tenant_name: t.full_name } : null" :mode="outMode" @done="onDone" />
+      <DayInvoiceDialog v-model:open="dayInvoiceOpen" :occupancy="current ? { ...current, tenant_name: t.full_name } : null" @done="onDone" />
       <SendWhatsAppDialog v-model:open="waOpen" :tenant="t.name" :tenant-name="t.full_name" />
+      <RemoveWithRecordsDialog v-model:open="removeOpen" :doctype="removeScope" :name="removeName" @done="afterRemove" />
     </template>
   </div>
 </template>

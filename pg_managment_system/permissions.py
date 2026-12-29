@@ -30,6 +30,7 @@ PROPERTY_SCOPED = (
 	"PG Payment",
 	"PG Expense",
 	"PG WhatsApp Message",
+	"PG Announcement",
 )
 
 

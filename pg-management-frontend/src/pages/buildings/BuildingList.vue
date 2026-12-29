@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import PageHeader from '@/components/common/PageHeader.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
 import BuildingFormDialog from '@/components/building/BuildingFormDialog.vue'
 import { useResourceList } from '@/composables/useResourceList'
 import { usePermissions } from '@/composables/usePermissions'
@@ -28,6 +29,7 @@ const columns = [
   { key: 'address_line', label: 'Address', mobileHidden: true },
   { key: 'is_active', label: 'Status' },
 ]
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -39,6 +41,8 @@ const columns = [
       </template>
     </PageHeader>
     <DataTable
+      :selectable="can('PG Building', 'delete')"
+      v-model:selected="selected"
       :columns="columns"
       :rows="list.rows.value"
       :loading="list.loading.value"
@@ -54,6 +58,7 @@ const columns = [
       <template v-if="can('PG Building', 'write')" #row-actions="{ row }">
         <Button variant="ghost" size="icon-sm" :aria-label="`Edit ${row.building_name}`" @click="edit(row)"><Pencil /></Button>
       </template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG Building" :names="selected" label="building" @done="(selected = []), list.reload()" /></template>
     </DataTable>
     <BuildingFormDialog v-model:open="open" :building="editing" :property="property.filter" @saved="list.reload" />
   </div>

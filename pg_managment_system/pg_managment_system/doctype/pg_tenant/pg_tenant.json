@@ -27,6 +27,15 @@
   "cb3",
   "id_document",
   "kyc_verified",
+  "org_id_section",
+  "org_id_type",
+  "org_id_number",
+  "cb_org",
+  "org_id_document",
+  "stay_section",
+  "is_day_based",
+  "cb_stay",
+  "food_included",
   "emergency_section",
   "emergency_contact_name",
   "cb4",
@@ -162,6 +171,54 @@
    "label": "KYC Verified"
   },
   {
+   "fieldname": "org_id_section",
+   "fieldtype": "Section Break",
+   "label": "Office / Student ID"
+  },
+  {
+   "fieldname": "org_id_type",
+   "fieldtype": "Select",
+   "label": "ID Type",
+   "options": "\nOffice ID\nStudent ID"
+  },
+  {
+   "fieldname": "org_id_number",
+   "fieldtype": "Data",
+   "label": "ID Number"
+  },
+  {
+   "fieldname": "cb_org",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "org_id_document",
+   "fieldtype": "Attach",
+   "label": "ID Card"
+  },
+  {
+   "fieldname": "stay_section",
+   "fieldtype": "Section Break",
+   "label": "Stay Preferences"
+  },
+  {
+   "fieldname": "is_day_based",
+   "fieldtype": "Check",
+   "label": "Day-based (Temporary) Tenant",
+   "default": "0",
+   "description": "Billed per day instead of monthly. Used as the default at check-in."
+  },
+  {
+   "fieldname": "cb_stay",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "food_included",
+   "fieldtype": "Check",
+   "label": "With Food",
+   "default": "1",
+   "description": "Used as the default at check-in."
+  },
+  {
    "fieldname": "emergency_section",
    "fieldtype": "Section Break",
    "label": "Emergency Contact"
@@ -202,7 +259,7 @@
  "image_field": "photo",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-18 10:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pg Managment System",
  "name": "PG Tenant",
@@ -220,7 +277,8 @@
    "report": 1,
    "role": "System Manager",
    "share": 1,
-   "write": 1
+   "write": 1,
+   "import": 1
   },
   {
    "create": 1,
@@ -233,7 +291,8 @@
    "report": 1,
    "role": "PG Admin",
    "share": 1,
-   "write": 1
+   "write": 1,
+   "import": 1
   },
   {
    "create": 1,
@@ -242,7 +301,8 @@
    "read": 1,
    "report": 1,
    "role": "PG Manager",
-   "write": 1
+   "write": 1,
+   "import": 1
   },
   {
    "permlevel": 0,
@@ -282,5 +342,6 @@
  "sort_order": "DESC",
  "states": [],
  "title_field": "full_name",
- "track_changes": 1
+ "track_changes": 1,
+ "allow_import": 1
 }

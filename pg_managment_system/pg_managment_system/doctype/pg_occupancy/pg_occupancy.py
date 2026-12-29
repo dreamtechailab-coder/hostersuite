@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import getdate
+from frappe.utils import flt, getdate
 
 from pg_managment_system.utils import ensure_same_property, update_room_occupancy
 
@@ -40,6 +40,20 @@ class PGOccupancy(Document):
 		before = self.get_doc_before_save()
 		if before and before.status == "Ended" and self.status != "Ended":
 			frappe.throw(_("An ended occupancy cannot be reopened"))
+		self.validate_billing()
+
+	def validate_billing(self):
+		if self.is_day_based:
+			if flt(self.daily_rate) <= 0:
+				frappe.throw(_("Daily rate is required for a day-based stay"))
+		elif flt(self.monthly_rent) <= 0:
+			frappe.throw(_("Monthly rent is required"))
+		if not self.food_included:
+			self.food_charge = 0
+		if not self.is_new() and self.has_value_changed("is_day_based") and frappe.db.exists(
+			"PG Rent Invoice", {"occupancy": self.name, "docstatus": ("<", 2)}
+		):
+			frappe.throw(_("Billing type cannot be changed after invoices have been raised for this stay"))
 
 	def on_update(self):
 		if self.status == "Ended":

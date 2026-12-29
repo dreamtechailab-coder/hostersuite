@@ -10,6 +10,7 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import FilterPanel from '@/components/common/FilterPanel.vue'
 import SearchSelect from '@/components/common/SearchSelect.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
 import StatCard from '@/components/common/StatCard.vue'
 import { expenseService } from '@/services/payment.service'
 import { useResourceList } from '@/composables/useResourceList'
@@ -49,6 +50,7 @@ const columns = [
 ]
 const exportCsv = () => downloadCsv('expenses.csv', list.rows.value, [['Date', 'expense_date'], ['Category', 'category'], ['Vendor', 'vendor'], ['Property', 'property'], ['Amount', 'amount'], ['Status', 'payment_status'], ['Description', 'description']])
 const top = ref(3)
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -74,6 +76,8 @@ const top = ref(3)
       </FilterPanel>
     </div>
     <DataTable
+      :selectable="can('PG Expense', 'delete')"
+      v-model:selected="selected"
       v-model:sort="list.orderBy.value"
       :columns="columns"
       :rows="list.rows.value"
@@ -89,6 +93,7 @@ const top = ref(3)
       <template v-if="can('PG Expense', 'write')" #row-actions="{ row }">
         <Button v-if="row.payment_status === 'Unpaid'" size="sm" variant="outline" @click="pay(row)"><CheckCircle2 />Mark paid</Button>
       </template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG Expense" :names="selected" label="expense" @done="(selected = []), list.reload()" /></template>
     </DataTable>
   </div>
 </template>

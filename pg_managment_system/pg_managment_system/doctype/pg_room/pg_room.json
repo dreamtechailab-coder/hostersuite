@@ -15,6 +15,7 @@
   "capacity",
   "pricing_section",
   "rent_per_bed",
+  "rent_per_day",
   "security_deposit",
   "cb2",
   "is_ac",
@@ -95,6 +96,13 @@
    "reqd": 1
   },
   {
+   "fieldname": "rent_per_day",
+   "fieldtype": "Currency",
+   "label": "Rent per Day (Day-based)",
+   "non_negative": 1,
+   "description": "Default daily rate for day-based tenants in this room"
+  },
+  {
    "fieldname": "security_deposit",
    "fieldtype": "Currency",
    "label": "Security Deposit per Bed",
@@ -148,7 +156,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-18 10:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pg Managment System",
  "name": "PG Room",
@@ -166,7 +174,8 @@
    "report": 1,
    "role": "System Manager",
    "share": 1,
-   "write": 1
+   "write": 1,
+   "import": 1
   },
   {
    "create": 1,
@@ -179,7 +188,8 @@
    "report": 1,
    "role": "PG Admin",
    "share": 1,
-   "write": 1
+   "write": 1,
+   "import": 1
   },
   {
    "create": 1,
@@ -188,7 +198,8 @@
    "read": 1,
    "report": 1,
    "role": "PG Manager",
-   "write": 1
+   "write": 1,
+   "import": 1
   },
   {
    "permlevel": 0,
@@ -208,5 +219,6 @@
  "sort_order": "DESC",
  "states": [],
  "title_field": "room_number",
- "track_changes": 1
+ "track_changes": 1,
+ "allow_import": 1
 }

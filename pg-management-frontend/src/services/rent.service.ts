@@ -17,6 +17,16 @@ export interface InvoiceDetails {
   property: { property_name: string; address_line?: string; city?: string; phone?: string }
 }
 
+export interface DayInvoicePreview {
+  start: string
+  end: string | null
+  days: number
+  billed_until: string | null
+  rate: number
+  items: { item_type: string; description: string; amount: number }[]
+  total: number
+}
+
 export const rentService = {
   summary: (property?: string, month?: string) =>
     api.pgGet<{ data: RentSummary }>('rent.get_rent_summary', { property, month }).then((r) => r.data),
@@ -29,6 +39,10 @@ export const rentService = {
     ),
   createForOccupancy: (occupancy: string, month?: string) =>
     api.pgPost<{ data: Invoice; message: string }>('rent.create_invoice_for_occupancy', { occupancy, month }),
+  previewDayInvoice: (occupancy: string, upto?: string, rate?: number | null) =>
+    api.pgGet<{ data: DayInvoicePreview }>('rent.preview_day_invoice', { occupancy, upto, rate: rate ?? undefined }).then((r) => r.data),
+  createDayInvoice: (occupancy: string, upto?: string, rate?: number | null) =>
+    api.pgPost<{ data: Invoice; message: string }>('rent.create_day_invoice', { occupancy, upto, rate: rate ?? undefined }),
   cancel: (name: string) => resource.cancel<Invoice>('PG Rent Invoice', name),
   sendWhatsApp: (name: string, purpose: 'Rent Reminder' | 'Invoice Issued' = 'Rent Reminder') =>
     api.pgPost<{ message: string }>('rent.send_invoice_whatsapp', { name, purpose }),

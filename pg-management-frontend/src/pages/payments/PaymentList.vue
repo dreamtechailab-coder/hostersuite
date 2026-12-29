@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Download, Plus } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import FilterPanel from '@/components/common/FilterPanel.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
 import PaymentCard from '@/components/payments/PaymentCard.vue'
 import { useResourceList } from '@/composables/useResourceList'
 import { useFilters } from '@/composables/useFilters'
@@ -37,6 +39,7 @@ const columns = [
 function exportCsv() {
   downloadCsv('payments.csv', list.rows.value, [['Receipt', 'name'], ['Date', 'payment_date'], ['Tenant', 'tenant_name'], ['Property', 'property'], ['Mode', 'mode'], ['Reference', 'reference_no'], ['Amount', 'amount']])
 }
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -57,6 +60,8 @@ function exportCsv() {
       </FilterPanel>
     </div>
     <DataTable
+      :selectable="can('PG Payment', 'delete')"
+      v-model:selected="selected"
       v-model:sort="list.orderBy.value"
       :columns="columns"
       :rows="list.rows.value"
@@ -71,6 +76,7 @@ function exportCsv() {
     >
       <template #cell-amount="{ row }"><span :class="['tabular font-medium', row.docstatus === 2 ? 'text-muted-foreground line-through' : 'text-success']">{{ formatCurrency(row.amount) }}</span></template>
       <template #mobile-card="{ row }"><PaymentCard :payment="row" /></template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG Payment" :names="selected" label="payment" @done="(selected = []), list.reload()" /></template>
     </DataTable>
   </div>
 </template>

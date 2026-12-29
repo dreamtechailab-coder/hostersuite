@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCurrency } from '@/utils/currency'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { CalendarClock, LogOut } from 'lucide-vue-next'
@@ -8,6 +9,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import FilterPanel from '@/components/common/FilterPanel.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
 import CheckOutDialog from '@/components/occupancy/CheckOutDialog.vue'
 import { useResourceList } from '@/composables/useResourceList'
 import { useFilters } from '@/composables/useFilters'
@@ -42,6 +44,7 @@ const columns = [
   { key: 'monthly_rent', label: 'Rent', format: 'currency' as const, align: 'right' as const },
   { key: 'status', label: 'Status', format: 'status' as const },
 ]
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -54,6 +57,8 @@ const columns = [
       </FilterPanel>
     </div>
     <DataTable
+      :selectable="can('PG Occupancy', 'delete')"
+      v-model:selected="selected"
       :columns="columns"
       :rows="list.rows.value"
       :loading="list.loading.value"
@@ -65,12 +70,14 @@ const columns = [
       @row-click="(r) => router.push(`/tenants/${r.tenant}`)"
       @retry="list.reload"
     >
+      <template #cell-monthly_rent="{ row }"><span class="tabular">{{ row.is_day_based ? `${formatCurrency(row.daily_rate)}/day` : formatCurrency(row.monthly_rent) }}</span></template>
       <template v-if="can('PG Occupancy', 'write')" #row-actions="{ row }">
         <div v-if="row.status !== 'Ended'" class="flex justify-end gap-1">
           <Button v-if="row.status === 'Active'" size="sm" variant="ghost" @click="act(row, 'notice')"><CalendarClock />Notice</Button>
           <Button size="sm" variant="outline" @click="act(row, 'checkout')"><LogOut />Check out</Button>
         </div>
       </template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG Occupancy" :names="selected" label="occupancy" @done="(selected = []), list.reload()" /></template>
     </DataTable>
     <CheckOutDialog v-model:open="open" :occupancy="sel" :mode="mode" @done="done" />
   </div>

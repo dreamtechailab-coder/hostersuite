@@ -8,6 +8,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import FilterPanel from '@/components/common/FilterPanel.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
 import CheckInDialog from '@/components/occupancy/CheckInDialog.vue'
 import { useResourceList } from '@/composables/useResourceList'
 import { useFilters } from '@/composables/useFilters'
@@ -47,6 +48,7 @@ const columns = [
   { key: 'advance_amount', label: 'Advance', format: 'currency' as const, align: 'right' as const },
   { key: 'status', label: 'Status', format: 'status' as const },
 ]
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -63,6 +65,8 @@ const columns = [
       </FilterPanel>
     </div>
     <DataTable
+      :selectable="can('PG Booking', 'delete')"
+      v-model:selected="selected"
       :columns="columns"
       :rows="list.rows.value"
       :loading="list.loading.value"
@@ -81,6 +85,7 @@ const columns = [
           <Button v-if="['Pending', 'Confirmed'].includes(row.status) && can('PG Booking', 'write')" size="icon-sm" variant="ghost" :aria-label="`Cancel booking ${row.name}`" @click="onCancel(row)"><X /></Button>
         </div>
       </template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG Booking" :names="selected" label="booking" @done="(selected = []), list.reload()" /></template>
     </DataTable>
     <CheckInDialog v-if="ci" v-model:open="ciOpen" :tenant="ci.tenant" :tenant-label="ci.tenant_name" :bed="ci.bed" :booking="ci.name" :property="ci.property" @done="list.reload" />
   </div>

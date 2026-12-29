@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import PageHeader from '@/components/common/PageHeader.vue'
+import DeleteDocButton from '@/components/common/DeleteDocButton.vue'
 import StatCard from '@/components/common/StatCard.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -15,11 +16,13 @@ import { propertyService } from '@/services/property.service'
 import { useAsync } from '@/composables/useAsync'
 import { usePermissions } from '@/composables/usePermissions'
 import { usePropertyStore } from '@/stores/property'
+import { useAuthStore } from '@/stores/auth'
 import { formatPercent } from '@/utils/currency'
 
 const props = defineProps<{ name: string }>()
 const { can } = usePermissions()
 const propertyStore = usePropertyStore()
+const auth = useAuthStore()
 const { data, loading, error, run } = useAsync(() => propertyService.overview(props.name), { immediate: true })
 const buildingOpen = ref(false)
 const floorOpen = ref(false)
@@ -51,6 +54,7 @@ function addFloor(building: string) {
           <Button variant="outline" @click="propertyStore.select(name)">Set as current</Button>
           <Button v-if="can('PG Property', 'write')" variant="outline" as-child><RouterLink :to="`/properties/${encodeURIComponent(name)}/edit`"><Pencil />Edit</RouterLink></Button>
           <Button v-if="can('PG Building', 'create')" @click="buildingOpen = true"><Plus />Building</Button>
+          <DeleteDocButton doctype="PG Property" :name="name" label="property" redirect="/properties" description="Only a property without buildings, tenants or other records can be deleted. Delete those first, or mark the property inactive instead." icon-only @deleted="auth.refresh()" />
         </template>
       </PageHeader>
 

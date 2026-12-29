@@ -17,7 +17,8 @@ def get_tenant_details(name: str):
 		"PG Occupancy",
 		filters={"tenant": name},
 		fields=["name", "property", "room", "bed", "status", "check_in_date", "notice_date", "expected_check_out",
-				"check_out_date", "monthly_rent", "security_deposit", "deposit_status", "rent_due_day"],
+				"check_out_date", "monthly_rent", "security_deposit", "deposit_status", "rent_due_day",
+				"is_day_based", "daily_rate", "food_included", "food_charge"],
 		order_by="check_in_date desc",
 	)
 	for o in data["occupancies"]:
@@ -90,7 +91,8 @@ def cancel_booking(name: str, reason: str | None = None):
 # ------------------------------------------------------------------ occupancy
 @frappe.whitelist(methods=["POST"])
 def check_in(tenant: str, bed: str, check_in_date: str | None = None, monthly_rent=None, security_deposit=None,
-			 rent_due_day=None, booking: str | None = None, generate_invoice: int = 0):
+			 rent_due_day=None, booking: str | None = None, generate_invoice: int = 0, is_day_based=None,
+			 daily_rate=None, food_included=None, food_charge=None):
 	require_perm("PG Occupancy", "create")
 	bed_doc = frappe.get_doc("PG Bed", bed)
 	bed_doc.check_permission("read")
@@ -109,6 +111,10 @@ def check_in(tenant: str, bed: str, check_in_date: str | None = None, monthly_re
 			b.bed = bed
 			b.save()
 	settings = frappe.get_cached_doc("PG Settings")
+	# Stay type and food default to the tenant's preferences when not given.
+	prefs = frappe.db.get_value("PG Tenant", tenant, ["is_day_based", "food_included"], as_dict=True) or {}
+	day_based = int(is_day_based if is_day_based not in (None, "") else prefs.get("is_day_based") or 0)
+	with_food = int(food_included if food_included not in (None, "") else prefs.get("food_included") or 0)
 	occ = frappe.get_doc(
 		{
 			"doctype": "PG Occupancy",
@@ -118,7 +124,11 @@ def check_in(tenant: str, bed: str, check_in_date: str | None = None, monthly_re
 			"bed": bed,
 			"booking": booking,
 			"check_in_date": check_in_date or today(),
-			"monthly_rent": flt(monthly_rent) if monthly_rent not in (None, "") else room.rent_per_bed,
+			"monthly_rent": 0 if day_based else (flt(monthly_rent) if monthly_rent not in (None, "") else room.rent_per_bed),
+			"is_day_based": day_based,
+			"daily_rate": (flt(daily_rate) if daily_rate not in (None, "") else flt(room.rent_per_day)) if day_based else 0,
+			"food_included": with_food,
+			"food_charge": flt(food_charge) if with_food else 0,
 			"security_deposit": flt(security_deposit) if security_deposit not in (None, "") else room.security_deposit,
 			"rent_due_day": int(rent_due_day or settings.default_rent_due_day or 5),
 			"status": "Active",
@@ -127,7 +137,8 @@ def check_in(tenant: str, bed: str, check_in_date: str | None = None, monthly_re
 	)
 	occ.insert()
 	invoice = None
-	if int(generate_invoice or 0) and frappe.has_permission("PG Rent Invoice", "create"):
+	# Day-based stays are billed for days actually stayed (at check-out or on demand), not up front.
+	if int(generate_invoice or 0) and not occ.is_day_based and frappe.has_permission("PG Rent Invoice", "create"):
 		from pg_managment_system.services.billing import build_invoice
 
 		inv = build_invoice(occ.name, occ.check_in_date)
@@ -150,7 +161,7 @@ def give_notice(name: str, notice_date: str | None = None, expected_check_out: s
 
 @frappe.whitelist(methods=["POST"])
 def check_out(name: str, check_out_date: str | None = None, deposit_status: str = "Held", deposit_refund_amount=0,
-			  generate_final_invoice: int = 0):
+			  generate_final_invoice: int = 0, daily_rate=None):
 	doc = frappe.get_doc("PG Occupancy", name)
 	doc.check_permission("write")
 	if doc.status == "Ended":
@@ -168,8 +179,39 @@ def check_out(name: str, check_out_date: str | None = None, deposit_status: str 
 	doc.save()
 	invoice = None
 	if int(generate_final_invoice or 0) and frappe.has_permission("PG Rent Invoice", "create"):
-		from pg_managment_system.services.billing import build_invoice
+		from pg_managment_system.services.billing import build_day_invoice, build_invoice
 
-		inv = build_invoice(doc.name, doc.check_out_date)
+		if doc.is_day_based:
+			inv = build_day_invoice(doc.name, doc.check_out_date, rate=daily_rate)
+		else:
+			inv = build_invoice(doc.name, doc.check_out_date)
 		invoice = inv.name if inv else None
 	return {"data": {"occupancy": serialize(doc), "invoice": invoice}, "message": _("Tenant checked out")}
+
+
+# ------------------------------------------------------------------ correcting mistakes
+@frappe.whitelist(methods=["GET"])
+def get_removal_plan(doctype: str, name: str):
+	"""What removing a tenant / stay with all its records would cancel and delete, and what blocks it."""
+	from pg_managment_system.services.cleanup import build_plan, check_permissions
+
+	plan = build_plan(doctype, name)
+	frappe.get_doc(doctype, name).check_permission("read")
+	try:
+		check_permissions(plan)
+		plan["allowed"] = True
+	except frappe.PermissionError:
+		frappe.clear_last_message()
+		plan["allowed"] = False
+	return {"data": plan}
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_with_records(doctype: str, name: str):
+	"""Remove a tenant (or a single stay) entered by mistake together with its bookings,
+	invoices and payments. Submitted documents are cancelled first. All or nothing."""
+	from pg_managment_system.services.cleanup import remove
+
+	plan = remove(doctype, name)
+	what = _("Tenant") if doctype == "PG Tenant" else _("Stay")
+	return {"data": plan, "message": _("{0} {1} and its records were removed").format(what, name)}

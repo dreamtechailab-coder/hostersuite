@@ -18,6 +18,8 @@ TEMPLATES = (
 	 "Welcome to {{property}}, {{tenant_name}}! Your room {{room}} is ready from {{check_in}}. Reach out to us for anything you need. – {{organization}}"),
 	("Booking Confirmation", "Booking Confirmation",
 	 "Hi {{tenant_name}}, your booking {{booking}} is confirmed. Expected check-in: {{check_in}}. – {{organization}}"),
+	("Announcement", "Announcement",
+	 "Hi {{tenant_name}}, {{title}}: {{message}} – {{organization}}"),
 )
 
 
@@ -41,6 +43,7 @@ def setup():
 			frappe.get_doc(
 				{"doctype": "PG WhatsApp Template", "template_name": name, "purpose": purpose, "body": body, "enabled": 1}
 			).insert(ignore_permissions=True)
+	setup_data_import_access()
 	settings = frappe.get_single("PG Settings")
 	if not settings.currency:
 		settings.currency = "INR" if frappe.db.exists("Currency", "INR") else None
@@ -48,3 +51,18 @@ def setup():
 		settings.flags.ignore_mandatory = True
 		settings.save(ignore_permissions=True)
 	frappe.db.commit()
+
+
+# Roles that may bulk-load data with Frappe's Data Import tool (/app/data-import).
+# Which DocTypes they can import is set by the ``import`` permission in each DocType.
+IMPORT_ROLES = ("PG Admin", "PG Manager")
+
+
+def setup_data_import_access():
+	from frappe.permissions import add_permission, update_permission_property
+
+	for role in IMPORT_ROLES:
+		if not frappe.db.exists("Custom DocPerm", {"parent": "Data Import", "role": role, "permlevel": 0}):
+			add_permission("Data Import", role, 0)
+		for ptype in ("read", "write", "create"):
+			update_permission_property("Data Import", role, 0, ptype, 1, validate=False)

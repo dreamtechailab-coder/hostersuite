@@ -24,6 +24,8 @@ def booking_after_insert(doc, method=None):
 
 
 def occupancy_after_insert(doc, method=None):
+	if frappe.flags.in_pg_import:
+		return  # bulk import of existing tenants: no "checked in" alerts / welcome messages
 	_safe(notify, doc.property, _("{0} checked in").format(doc.tenant_name or doc.tenant), doc.doctype, doc.name)
 	if _wa_enabled():
 		from pg_managment_system.services.whatsapp import send_for_document

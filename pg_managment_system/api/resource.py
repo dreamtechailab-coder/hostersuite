@@ -11,6 +11,7 @@ Frappe (``frappe.get_list`` / ``doc.check_permission``) plus the hooks in
 
 import frappe
 from frappe import _
+from frappe.utils import strip_html
 
 from pg_managment_system.api.utils import clean_filters, clean_order_by, page_args, parse_json
 from pg_managment_system.utils import mask_id
@@ -47,10 +48,10 @@ REGISTRY: dict[str, dict] = {
 	},
 	"PG Room": {
 		"list": ["property", "building", "floor", "room_number", "room_type", "capacity", "occupied_beds",
-				 "rent_per_bed", "security_deposit", "status", "is_ac", "attached_bathroom"],
+				 "rent_per_bed", "rent_per_day", "security_deposit", "status", "is_ac", "attached_bathroom"],
 		"search": ["room_number"],
 		"write": ["property", "building", "floor", "room_number", "room_type", "capacity", "rent_per_bed",
-				  "security_deposit", "is_ac", "attached_bathroom", "amenities", "status"],
+				  "rent_per_day", "security_deposit", "is_ac", "attached_bathroom", "amenities", "status"],
 		"order": "room_number asc",
 	},
 	"PG Bed": {
@@ -61,10 +62,11 @@ REGISTRY: dict[str, dict] = {
 	},
 	"PG Tenant": {
 		"list": ["full_name", "mobile", "email", "gender", "property", "status", "occupation", "organization",
-				 "photo", "kyc_verified", "whatsapp_opt_in"],
+				 "photo", "kyc_verified", "whatsapp_opt_in", "is_day_based", "food_included", "org_id_type"],
 		"search": ["full_name", "mobile", "email"],
 		"write": ["full_name", "mobile", "email", "gender", "property", "date_of_birth", "photo", "occupation",
 				  "organization", "permanent_address", "id_type", "id_number", "id_document", "kyc_verified",
+				  "org_id_type", "org_id_number", "org_id_document", "is_day_based", "food_included",
 				  "emergency_contact_name", "emergency_contact_phone", "whatsapp_opt_in", "notes"],
 		"serializer": _tenant_serializer,
 		# fetched only to be masked by the serializer; deliberately NOT filterable/searchable
@@ -80,9 +82,11 @@ REGISTRY: dict[str, dict] = {
 	},
 	"PG Occupancy": {
 		"list": ["tenant", "tenant_name", "property", "room", "bed", "status", "check_in_date", "notice_date",
-				 "expected_check_out", "check_out_date", "monthly_rent", "security_deposit", "deposit_status", "rent_due_day"],
+				 "expected_check_out", "check_out_date", "monthly_rent", "security_deposit", "deposit_status", "rent_due_day",
+				 "is_day_based", "daily_rate", "food_included", "food_charge"],
 		"search": ["tenant_name", "name"],
-		"write": ["monthly_rent", "rent_due_day", "security_deposit", "expected_check_out"],
+		"write": ["monthly_rent", "rent_due_day", "security_deposit", "expected_check_out", "is_day_based", "daily_rate",
+				  "food_included", "food_charge"],
 		"order": "check_in_date desc",
 	},
 	"PG Rent Invoice": {
@@ -132,6 +136,14 @@ REGISTRY: dict[str, dict] = {
 		"search": ["template_name"],
 		"write": ["template_name", "purpose", "enabled", "meta_template_name", "language_code", "body"],
 		"order": "template_name asc",
+	},
+	"PG Announcement": {
+		"list": ["title", "property", "status", "audience", "food_filter", "recipient_count", "whatsapp_queued",
+				 "whatsapp_skipped", "sent_on", "sent_by"],
+		"search": ["title", "message"],
+		"write": ["title", "property", "message", "audience", "food_filter", "include_on_notice", "send_whatsapp", "targets"],
+		"children": {"targets": ["target_doctype", "target_name"]},
+		"order": "creation desc",
 	},
 	"PG WhatsApp Message": {
 		"list": ["tenant", "property", "mobile", "template", "status", "sent_at", "message", "error",
@@ -242,6 +254,96 @@ def delete_doc(doctype: str, name: str):
 	_config(doctype)
 	frappe.delete_doc(doctype, name)  # permission checked by frappe
 	return {"data": {"name": name}, "message": _("Deleted")}
+
+
+# Child records a DocType's ``on_trash`` removes itself, so links from them must
+# not block deletion (e.g. a room deletes its own beds).
+CASCADE_ON_DELETE: dict[str, set[str]] = {"PG Room": {"PG Bed"}}
+BULK_DELETE_LIMIT = 500
+
+
+def _linked_with(doc) -> list[dict]:
+	"""Other documents that still reference ``doc`` (static + dynamic links), like Frappe's
+	delete check, but evaluated *before* ``on_trash`` runs so nothing is touched when linked."""
+	from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
+
+	skip = CASCADE_ON_DELETE.get(doc.doctype, set())
+	seen, out = set(), []
+	for link in get_linked_docs(doc) + get_dynamic_linked_docs(doc):
+		key = (link["reference_doctype"], link["reference_docname"])
+		if key[0] in skip or key == (doc.doctype, doc.name) or key in seen:
+			continue
+		seen.add(key)
+		out.append({"doctype": key[0], "name": key[1]})
+	return out
+
+
+def _link_message(links: list[dict]) -> str:
+	shown = ", ".join(f"{_(l['doctype'])} {l['name']}" for l in links[:3])
+	more = len(links) - 3
+	return _("Linked with {0}").format(shown) + (_(" and {0} more").format(more) if more > 0 else "")
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_docs(doctype: str, names):
+	"""Bulk delete (like Frappe's list-view "Delete" on selected rows).
+
+	Each record is handled independently: records that are linked with any other
+	document are skipped and reported, the rest are deleted. A failure in one record
+	never leaves partial changes behind (savepoint per record).
+	"""
+	_config(doctype)
+	names = parse_json(names, [])
+	if isinstance(names, str):
+		names = [names]
+	names = list(dict.fromkeys(n for n in names if isinstance(n, str) and n))
+	if not names:
+		frappe.throw(_("Select at least one record to delete"))
+	if len(names) > BULK_DELETE_LIMIT:
+		frappe.throw(_("You can delete at most {0} records at a time").format(BULK_DELETE_LIMIT))
+	if not frappe.has_permission(doctype, "delete"):
+		frappe.throw(_("Not permitted to delete {0}").format(_(doctype)), frappe.PermissionError)
+
+	deleted, failed = [], []
+	for name in names:
+		if not frappe.db.exists(doctype, name):
+			failed.append({"name": name, "reason": _("Not found")})
+			continue
+		doc = frappe.get_doc(doctype, name)
+		if not doc.has_permission("delete"):
+			failed.append({"name": name, "reason": _("Not permitted")})
+			continue
+		if doc.docstatus == 1:
+			failed.append({"name": name, "reason": _("Submitted documents must be cancelled first")})
+			continue
+		links = _linked_with(doc)
+		if links:
+			failed.append({"name": name, "reason": _link_message(links), "links": links[:10]})
+			continue
+
+		sp = f"bulk_del_{frappe.generate_hash(length=8)}"
+		frappe.db.savepoint(sp)
+		try:
+			frappe.delete_doc(doctype, name)  # also re-checks links after on_trash
+			deleted.append(name)
+		except Exception as e:
+			frappe.db.rollback(save_point=sp)
+			frappe.clear_last_message()
+			msg = strip_html(str(e)) if str(e) else _("Could not delete")
+			failed.append({"name": name, "reason": msg})
+			if not isinstance(e, frappe.ValidationError | frappe.PermissionError):
+				frappe.log_error(f"Bulk delete failed: {doctype} {name}")
+		else:
+			frappe.db.release_savepoint(sp)
+
+	frappe.clear_messages()
+	if deleted and failed:
+		message = _("Deleted {0}, skipped {1}").format(len(deleted), len(failed))
+	elif deleted:
+		message = _("Deleted {0} record(s)").format(len(deleted))
+	else:
+		message = _("Nothing was deleted")
+	return {"data": {"deleted": deleted, "failed": failed}, "message": message}
 
 
 @frappe.whitelist(methods=["POST"])

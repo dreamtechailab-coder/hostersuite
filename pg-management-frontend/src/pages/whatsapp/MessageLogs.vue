@@ -7,6 +7,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import FilterPanel from '@/components/common/FilterPanel.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
 import ModalDialog from '@/components/common/ModalDialog.vue'
 import StatusBadge from '@/components/common/StatusBadge.vue'
 import { whatsappService } from '@/services/whatsapp.service'
@@ -26,6 +27,7 @@ const retry = useMutation(whatsappService.retry)
 async function onRetry(m: WhatsAppMessage) {
   if (await retry.run(m.name)) list.reload()
 }
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -38,6 +40,8 @@ async function onRetry(m: WhatsAppMessage) {
       </FilterPanel>
     </div>
     <DataTable
+      :selectable="can('PG WhatsApp Message', 'delete')"
+      v-model:selected="selected"
       :columns="[
         { key: 'creation', label: 'When' },
         { key: 'mobile', label: 'To' },
@@ -61,6 +65,7 @@ async function onRetry(m: WhatsAppMessage) {
       <template v-if="can('PG WhatsApp Message', 'create')" #row-actions="{ row }">
         <Button v-if="row.status === 'Failed'" size="sm" variant="ghost" @click="onRetry(row)"><RotateCw />Retry</Button>
       </template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG WhatsApp Message" :names="selected" label="message" @done="(selected = []), list.reload()" /></template>
     </DataTable>
     <ModalDialog v-model:open="open" title="Message" :description="sel ? `${sel.mobile} · ${formatDateTime(sel.creation)}` : ''">
       <template v-if="sel">

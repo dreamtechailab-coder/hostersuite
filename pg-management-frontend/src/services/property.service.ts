@@ -13,7 +13,7 @@ export interface RoomDetails {
   building_name: string
   floor_name: string
   beds: Bed[]
-  occupancies: { name: string; tenant: string; tenant_name: string; bed: string; status: string; check_in_date: string; check_out_date?: string; monthly_rent: number }[]
+  occupancies: { name: string; tenant: string; tenant_name: string; bed: string; status: string; check_in_date: string; check_out_date?: string; monthly_rent: number; is_day_based?: 0 | 1; daily_rate?: number }[]
   meters: { name: string; meter_number: string; rate_per_unit: number; last_reading: number; last_reading_date?: string; is_active: 0 | 1 }[]
   readings: { name: string; reading_date: string; units_consumed: number; amount: number; billing_status: string }[]
 }

@@ -9,6 +9,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import FilterPanel from '@/components/common/FilterPanel.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
 import Money from '@/components/common/Money.vue'
 import GenerateInvoicesDialog from '@/components/rent/GenerateInvoicesDialog.vue'
 import { useResourceList } from '@/composables/useResourceList'
@@ -44,6 +45,7 @@ function exportCsv() {
     ['Total', 'total_amount'], ['Paid', 'paid_amount'], ['Outstanding', 'outstanding_amount'], ['Status', 'status'],
   ])
 }
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -62,6 +64,8 @@ function exportCsv() {
       </FilterPanel>
     </div>
     <DataTable
+      :selectable="can('PG Rent Invoice', 'delete')"
+      v-model:selected="selected"
       v-model:sort="list.orderBy.value"
       :columns="columns"
       :rows="list.rows.value"
@@ -77,6 +81,7 @@ function exportCsv() {
     >
       <template #cell-period_start="{ value }">{{ formatMonth(value) }}</template>
       <template #cell-outstanding_amount="{ value }"><Money :value="value" tone="danger" /></template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG Rent Invoice" :names="selected" label="invoice" @done="(selected = []), list.reload()" /></template>
     </DataTable>
     <GenerateInvoicesDialog v-model:open="genOpen" @done="list.reload" />
   </div>

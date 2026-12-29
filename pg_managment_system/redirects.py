@@ -23,6 +23,8 @@ from pg_managment_system.permissions import PG_ROLES
 
 DESK_PREFIXES = ("/app", "/desk")
 DESK_ROLES = frozenset({"System Manager"})
+# Desk pages PG users may still open: the bulk Data Import tool (see install.IMPORT_ROLES).
+DESK_ALLOWED = {"/app/data-import": frozenset({"PG Admin", "PG Manager"})}
 
 
 def get_frontend_url() -> str:
@@ -41,12 +43,21 @@ def _is_desk_path(path: str) -> bool:
 	return any(path == p or path.startswith(p + "/") for p in DESK_PREFIXES)
 
 
+def _is_allowed_desk_path(path: str) -> bool:
+	roles = set(frappe.get_roles())
+	return any(
+		(path == p or path.startswith(p + "/")) and roles.intersection(allowed) for p, allowed in DESK_ALLOWED.items()
+	)
+
+
 def redirect_desk_to_frontend(context):
 	"""``update_website_context`` hook: bounce PG users from Desk to the Vue app."""
 	request = getattr(frappe.local, "request", None)
 	if not request or not _is_desk_path(request.path.rstrip("/") or "/"):
 		return
 	if not should_use_frontend():
+		return
+	if _is_allowed_desk_path(request.path.rstrip("/")):
 		return
 
 	# 302 (not frappe.redirect's 301) so browsers don't cache it permanently –

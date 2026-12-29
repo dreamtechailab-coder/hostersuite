@@ -81,7 +81,7 @@ def get_room_board(property: str | None = None, building: str | None = None, flo
 		"PG Room",
 		filters=filters,
 		fields=["name", "property", "building", "floor", "room_number", "room_type", "capacity", "occupied_beds",
-				"rent_per_bed", "security_deposit", "status", "is_ac", "attached_bathroom"],
+				"rent_per_bed", "rent_per_day", "security_deposit", "status", "is_ac", "attached_bathroom"],
 		order_by="building asc, floor asc, room_number asc",
 		page_length=500,
 	)
@@ -125,7 +125,8 @@ def get_room_details(name: str):
 	occupants = frappe.get_list(
 		"PG Occupancy",
 		filters={"room": name},
-		fields=["name", "tenant", "tenant_name", "bed", "status", "check_in_date", "check_out_date", "monthly_rent"],
+		fields=["name", "tenant", "tenant_name", "bed", "status", "check_in_date", "check_out_date", "monthly_rent",
+				"is_day_based", "daily_rate"],
 		order_by="check_in_date desc",
 		page_length=20,
 	)

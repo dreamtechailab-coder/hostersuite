@@ -10,6 +10,8 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import FilterPanel from '@/components/common/FilterPanel.vue'
 import SearchSelect from '@/components/common/SearchSelect.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
+import ImportButton from '@/components/common/ImportButton.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
@@ -53,6 +55,7 @@ const columns = [
   { key: 'rent_per_bed', label: 'Rent / bed', format: 'currency' as const, align: 'right' as const },
   { key: 'status', label: 'Status', format: 'status' as const },
 ]
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -63,6 +66,7 @@ const columns = [
           <Button :variant="view === 'grid' ? 'secondary' : 'ghost'" size="icon-sm" aria-label="Grid view" :aria-pressed="view === 'grid'" @click="view = 'grid'"><LayoutGrid /></Button>
           <Button :variant="view === 'table' ? 'secondary' : 'ghost'" size="icon-sm" aria-label="Table view" :aria-pressed="view === 'table'" @click="view = 'table'"><List /></Button>
         </div>
+        <ImportButton doctype="PG Room" label="rooms" />
         <Button v-if="can('PG Room', 'create')" @click="addOpen = true"><Plus />Add room</Button>
       </template>
     </PageHeader>
@@ -84,8 +88,9 @@ const columns = [
         <RoomCard v-for="r in rooms" :key="r.name" :room="r" />
       </div>
     </template>
-    <DataTable v-else :columns="columns" :rows="rooms" :loading="loading" clickable @row-click="(r) => router.push(`/rooms/${r.name}`)">
+    <DataTable v-else v-model:selected="selected" :selectable="can('PG Room', 'delete')" :columns="columns" :rows="rooms" :loading="loading" clickable @row-click="(r) => router.push(`/rooms/${r.name}`)">
       <template #cell-occupied_beds="{ row }"><span class="tabular">{{ row.occupied_beds || 0 }}/{{ row.capacity }}</span></template>
+      <template #bulk-actions><BulkDeleteButton doctype="PG Room" :names="selected" label="room" @done="(selected = []), run()" /></template>
     </DataTable>
     <RoomFormDialog v-model:open="addOpen" :defaults="{ property: property.filter || '', building: (route.query.building as string) || '', floor: (route.query.floor as string) || '' }" @saved="run" />
   </div>

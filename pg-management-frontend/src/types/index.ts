@@ -18,6 +18,7 @@ export type DocType =
   | 'PG Property' | 'PG Building' | 'PG Floor' | 'PG Room' | 'PG Bed' | 'PG Tenant' | 'PG Booking'
   | 'PG Occupancy' | 'PG Rent Invoice' | 'PG Electricity Meter' | 'PG Meter Reading' | 'PG Payment'
   | 'PG Expense' | 'PG Expense Category' | 'PG WhatsApp Template' | 'PG WhatsApp Message' | 'PG Settings'
+  | 'PG Announcement'
 
 export interface PropertyRef {
   name: string
@@ -96,6 +97,7 @@ export interface Room extends BaseDoc {
   capacity: number
   occupied_beds?: number
   rent_per_bed: number
+  rent_per_day?: number
   security_deposit?: number
   status: 'Available' | 'Full' | 'Maintenance'
   is_ac?: 0 | 1
@@ -124,6 +126,11 @@ export interface Tenant extends BaseDoc {
   has_id_document?: boolean
   id_document?: string
   kyc_verified?: 0 | 1
+  org_id_type?: '' | 'Office ID' | 'Student ID'
+  org_id_number?: string
+  org_id_document?: string
+  is_day_based?: 0 | 1
+  food_included?: 0 | 1
   emergency_contact_name?: string
   emergency_contact_phone?: string
   whatsapp_opt_in?: 0 | 1
@@ -155,6 +162,10 @@ export interface Occupancy extends BaseDoc {
   expected_check_out?: string
   check_out_date?: string
   monthly_rent: number
+  is_day_based?: 0 | 1
+  daily_rate?: number
+  food_included?: 0 | 1
+  food_charge?: number
   security_deposit?: number
   deposit_status?: string
   rent_due_day?: number
@@ -164,7 +175,7 @@ export interface Occupancy extends BaseDoc {
 export type InvoiceStatus = 'Draft' | 'Unpaid' | 'Partially Paid' | 'Paid' | 'Overdue' | 'Cancelled'
 export interface InvoiceItem {
   name?: string
-  item_type: 'Rent' | 'Electricity' | 'Late Fee' | 'Deposit' | 'Other'
+  item_type: 'Rent' | 'Food' | 'Electricity' | 'Late Fee' | 'Deposit' | 'Other'
   description?: string
   amount: number
 }
@@ -293,4 +304,41 @@ export interface NamedValue {
   name: string
   value: number
   count?: number
+}
+
+export type AnnouncementAudience = 'All Tenants' | 'Buildings' | 'Floors' | 'Rooms' | 'Selected Tenants'
+export type AnnouncementTargetType = 'PG Building' | 'PG Floor' | 'PG Room' | 'PG Tenant'
+export interface AnnouncementTarget {
+  target_doctype: AnnouncementTargetType
+  target_name: string
+  target_label?: string
+}
+export interface AnnouncementRecipient {
+  tenant: string
+  tenant_name?: string
+  room_number?: string
+  mobile?: string
+  whatsapp_message?: string
+  whatsapp_note?: string
+  whatsapp_status?: 'Queued' | 'Sent' | 'Failed' | null
+  whatsapp_error?: string | null
+  read_on?: string | null
+}
+export interface Announcement extends BaseDoc {
+  title: string
+  property: string
+  message: string
+  status: 'Draft' | 'Sent'
+  audience: AnnouncementAudience
+  food_filter: 'Everyone' | 'With Food' | 'Without Food'
+  include_on_notice: 0 | 1
+  send_whatsapp: 0 | 1
+  targets: AnnouncementTarget[]
+  recipients?: AnnouncementRecipient[]
+  recipient_count?: number
+  whatsapp_queued?: number
+  whatsapp_skipped?: number
+  sent_on?: string
+  sent_by?: string
+  whatsapp_summary?: Record<'Queued' | 'Sent' | 'Failed', number>
 }

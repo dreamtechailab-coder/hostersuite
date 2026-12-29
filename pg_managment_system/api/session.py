@@ -9,6 +9,7 @@ PG_DOCTYPES = (
 	"PG Property", "PG Building", "PG Floor", "PG Room", "PG Bed", "PG Tenant", "PG Booking",
 	"PG Occupancy", "PG Rent Invoice", "PG Electricity Meter", "PG Meter Reading", "PG Payment",
 	"PG Expense", "PG Expense Category", "PG WhatsApp Template", "PG WhatsApp Message", "PG Settings",
+	"PG Announcement",
 )
 PTYPES = ("read", "write", "create", "delete", "submit", "cancel")
 

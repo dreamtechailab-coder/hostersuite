@@ -25,7 +25,7 @@ watch(open, (o) => {
   hydrating = true
   errors.value = {}
   Object.assign(form, {
-    name: undefined, property: '', building: '', floor: '', room_number: '', room_type: 'Double', capacity: 2, rent_per_bed: undefined,
+    name: undefined, property: '', building: '', floor: '', room_number: '', room_type: 'Double', capacity: 2, rent_per_bed: undefined, rent_per_day: undefined,
     security_deposit: undefined, is_ac: 0, attached_bathroom: 0, amenities: '', status: 'Available',
     ...(props.defaults || {}), ...(props.room || {}),
   })
@@ -39,7 +39,7 @@ const save = useMutation(roomService.save, { success: 'Room saved' })
 async function submit() {
   errors.value = validate(form, {
     property: [required('Property')], building: [required('Building')], floor: [required('Floor')], room_number: [required('Room number')],
-    capacity: [required('Beds'), between(1, 50, 'Beds')], rent_per_bed: [required('Rent'), positive('Rent')], security_deposit: [nonNegative('Deposit')],
+    capacity: [required('Beds'), between(1, 50, 'Beds')], rent_per_bed: [required('Rent'), positive('Rent')], rent_per_day: [nonNegative('Daily rent')], security_deposit: [nonNegative('Deposit')],
   })
   if (Object.keys(errors.value).length) return
   const res = await save.run(form)
@@ -71,6 +71,9 @@ async function submit() {
       </FormField>
       <FormField v-slot="{ id, invalid }" label="Monthly rent per bed" required :error="errors.rent_per_bed">
         <Input :id="id" v-model.number="form.rent_per_bed" type="number" min="0" inputmode="decimal" :aria-invalid="invalid" />
+      </FormField>
+      <FormField v-slot="{ id, invalid }" label="Rent per day" :error="errors.rent_per_day" hint="Default rate for day-based tenants">
+        <Input :id="id" v-model.number="form.rent_per_day" type="number" min="0" inputmode="decimal" :aria-invalid="invalid" />
       </FormField>
       <FormField v-slot="{ id, invalid }" label="Security deposit per bed" :error="errors.security_deposit">
         <Input :id="id" v-model.number="form.security_deposit" type="number" min="0" inputmode="decimal" :aria-invalid="invalid" />

@@ -60,6 +60,11 @@ const appRoutes: RouteRecordRaw[] = [
   { path: 'finance/payables', name: 'payables', component: () => import('@/pages/finance/Payables.vue'), meta: { title: 'Payables', perm: P('PG Expense') } },
   { path: 'finance/reports', name: 'financial-reports', component: () => import('@/pages/finance/FinancialReports.vue'), meta: { title: 'Financial reports', perm: P('PG Expense') } },
 
+  { path: 'announcements', name: 'announcements', component: () => import('@/pages/announcements/AnnouncementList.vue'), meta: { title: 'Announcements', perm: P('PG Announcement') } },
+  { path: 'announcements/new', name: 'announcement-new', component: () => import('@/pages/announcements/AnnouncementForm.vue'), meta: { title: 'New announcement', perm: P('PG Announcement', 'create') } },
+  { path: 'announcements/:name', name: 'announcement', component: () => import('@/pages/announcements/AnnouncementDetails.vue'), props: true, meta: { title: 'Announcement', perm: P('PG Announcement') } },
+  { path: 'announcements/:name/edit', name: 'announcement-edit', component: () => import('@/pages/announcements/AnnouncementForm.vue'), props: true, meta: { title: 'Edit announcement', perm: P('PG Announcement', 'write') } },
+
   { path: 'whatsapp', name: 'whatsapp', component: () => import('@/pages/whatsapp/WhatsAppDashboard.vue'), meta: { title: 'WhatsApp', perm: P('PG WhatsApp Message') } },
   { path: 'whatsapp/templates', name: 'whatsapp-templates', component: () => import('@/pages/whatsapp/WhatsAppTemplates.vue'), meta: { title: 'WhatsApp templates', perm: P('PG WhatsApp Template') } },
   { path: 'whatsapp/logs', name: 'whatsapp-logs', component: () => import('@/pages/whatsapp/MessageLogs.vue'), meta: { title: 'Message logs', perm: P('PG WhatsApp Message') } },

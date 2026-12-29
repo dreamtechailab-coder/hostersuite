@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import PageHeader from '@/components/common/PageHeader.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import BulkDeleteButton from '@/components/common/BulkDeleteButton.vue'
 import MeterFormDialog from '@/components/electricity/MeterFormDialog.vue'
 import ReadingDialog from '@/components/electricity/ReadingDialog.vue'
 import { electricityService } from '@/services/rent.service'
@@ -42,6 +43,7 @@ function refresh() {
   meters.run()
   readings.reload()
 }
+const selected = ref<string[]>([])
 </script>
 
 <template>
@@ -58,6 +60,8 @@ function refresh() {
       </TabsList>
       <TabsContent value="readings">
         <DataTable
+          :selectable="can('PG Meter Reading', 'delete')"
+          v-model:selected="selected"
           :columns="[
             { key: 'reading_date', label: 'Date', format: 'date' },
             { key: 'meter', label: 'Meter' },
@@ -74,7 +78,9 @@ function refresh() {
           :pagination="{ page: readings.page.value, pageCount: readings.pageCount.value, total: readings.total.value, from: readings.from.value, to: readings.to.value }"
           @update:page="readings.setPage"
           @retry="readings.reload"
-        />
+        >
+          <template #bulk-actions><BulkDeleteButton doctype="PG Meter Reading" :names="selected" label="reading" @done="(selected = []), readings.reload()" /></template>
+        </DataTable>
       </TabsContent>
       <TabsContent value="meters">
         <DataTable
